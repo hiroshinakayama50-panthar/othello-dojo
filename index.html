@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1f6670">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="オセロ道場">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>オセロ道場</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 落ち着いた師範のような道場。励ましつつ、理由を具体的に語る
+   IDEA: 木枠の碁盤ならぬ緑のフェルト盤と、横に置かれた師範の講評ノート
+   PICTURE: 盤面そのもの。候補手を評価色で塗り分けるヒント表示
+   COLOUR and TYPE: フェルト緑と木の茶、評価色5段階。Dela Gothic One + Zen Kaku Gothic New
+   LAYOUT: 左に盤、右に形勢・講評・操作。600px以下は盤→講評→操作の縦積み */
+:root{color-scheme:light dark;--bg:light-dark(#e9f0eb,#0d1b15);--ink:light-dark(#13221b,#e4eee8);--mut:light-dark(#506459,#98afa3);--card:light-dark(#fff,#15281f);--line:light-dark(#d2ddd6,#26402f);--felt:#1f7a4c;--felt2:#17653f;--best:#1d7be0;--good:#1f9e59;--dub:#cf9a00;--bad:#e8651b;--blun:#d22f2a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px)}
+header{max-width:1180px;margin:0 auto 18px}
+h1{font:400 clamp(30px,5vw,44px)/1.05 "Dela Gothic One",sans-serif;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:var(--mut)}
+.wrap{max-width:1180px;margin:auto;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:clamp(18px,3vw,32px);align-items:start}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.frame{display:grid;grid-template-columns:20px minmax(0,1fr);grid-template-rows:20px auto;gap:4px;padding:12px 16px 16px 10px;border-radius:var(--frad,20px);background:var(--fr);border:var(--fbd,0);box-shadow:var(--fsh,0 18px 40px -18px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.18));max-width:620px;transition:background .3s;margin-inline:auto;width:100%}
+.cols,.rows{display:grid;color:var(--lab);font-size:13px;font-weight:700;place-items:center}
+.cols{grid-template-columns:repeat(8,1fr);grid-column:2;grid-row:1}.rows{grid-template-rows:repeat(8,1fr);grid-column:1;grid-row:2}
+.board{grid-column:2;grid-row:2;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));gap:var(--gap,2px);background:var(--ln);border:var(--bw,2px) solid var(--ln);border-radius:var(--brad,6px);aspect-ratio:1;overflow:hidden}
+.c{--cellbg:radial-gradient(circle at 50% 40%,var(--c1),var(--c2));position:relative;border:0;padding:0;background:var(--cellbg);border-radius:var(--crad,0);cursor:default;aspect-ratio:1;font:inherit}
+.c.od{--cellbg:radial-gradient(circle at 50% 40%,var(--c3,var(--c1)),var(--c4,var(--c2)))}
+.c.can{cursor:pointer}.c.can:hover{filter:brightness(1.12)}
+.c:focus-visible{outline:3px solid #ffd54a;outline-offset:-3px;z-index:2}
+.d{position:absolute;inset:9%;border-radius:50%;box-shadow:var(--dsh,0 3px 4px rgba(0,0,0,.45))}
+.board .d.w{outline:var(--wol,0)}
+.d.k{background:radial-gradient(circle at 34% 28%,#5c5c5c,#141414 58%,#000)}
+.d.w{background:radial-gradient(circle at 34% 28%,#fff,#ececec 52%,#b9b9b9)}
+.d.pop{animation:pop .22s ease-out}.d.fl{animation:fl .38s ease-in-out}
+@keyframes pop{from{transform:scale(.3);opacity:.4}}
+@keyframes fl{50%{transform:rotateY(90deg) scale(1.05)}}
+.last::after{content:"";position:absolute;left:50%;top:50%;width:16%;height:16%;transform:translate(-50%,-50%);border-radius:50%;background:#e8473b}
+.op::before{content:"";position:absolute;inset:30%;border-radius:50%;border:3px solid var(--oc);animation:opin .4s ease-out}
+.op.ow{--oc:rgba(255,255,255,.9)}.op::before{box-shadow:0 0 0 1px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.25)}.op.ok{--oc:rgba(0,0,0,.7)}
+@keyframes opin{from{transform:scale(.4);opacity:0}}
+.lg::before{content:"";position:absolute;inset:39%;border-radius:50%;background:rgba(0,0,0,.28)}
+.h::before{inset:20%;background:none;border:4px solid var(--hc);opacity:.95}
+.h b{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:clamp(10px,2.2vw,13px);text-shadow:0 1px 2px #000}
+.mark{position:absolute;inset:14%;border-radius:50%;border:3px dashed #ffd54a;pointer-events:none}
+
+/* 盤のデザイン */
+.frame{--fr:linear-gradient(160deg,#7a5130,#4b2f1a);--lab:#f2dcc0;--ln:#0c3b23;--c1:#1f7a4c;--c2:#17653f}
+.frame[data-skin=umi]{--fr:linear-gradient(160deg,#3b3f4a,#1d2029);--lab:#cfe0ff;--ln:#0b2546;--c1:#2e6fb8;--c2:#1f5594}
+.frame[data-skin=moku]{--fr:linear-gradient(160deg,#5b3820,#2f1c0f);--lab:#f7e3c2;--ln:#7a5228;--c1:#e3b877;--c2:#cf9d58;--gap:1px;--dsh:0 3px 3px rgba(60,30,0,.5)}
+.frame[data-skin=ichigo]{--fr:radial-gradient(circle,rgba(255,255,255,.55) 10%,transparent 12%) 0 0/26px 26px,radial-gradient(circle,rgba(255,255,255,.55) 10%,transparent 12%) 13px 13px/26px 26px,linear-gradient(160deg,#f27aa6,#d94a85);--lab:#fff;--ln:#fff3f8;--c1:#ffb6d1;--c2:#ff9fc2;--c3:#ffd2e3;--c4:#ffbdd5;--gap:3px;--bw:4px;--crad:10px;--brad:14px;--frad:28px;--dsh:0 3px 4px rgba(150,20,75,.4);--wol:1px solid #e98cb1;--fsh:0 18px 40px -18px rgba(214,70,130,.7),inset 0 0 0 3px rgba(255,255,255,.5)}
+.frame[data-skin=pop]{--fr:#ffd23f;--lab:#1d1d1d;--ln:#1d1d1d;--c1:#3cc7e8;--c2:#2db6d8;--c3:#8be04e;--c4:#74cf38;--gap:3px;--bw:3px;--crad:6px;--brad:8px;--frad:14px;--fbd:3px solid #1d1d1d;--fsh:7px 7px 0 #1d1d1d;--dsh:0 0 0 2px #1d1d1d,2px 3px 0 #1d1d1d}
+.frame[data-skin=ichigo] .cols,.frame[data-skin=ichigo] .rows{text-shadow:0 1px 2px rgba(140,10,60,.8)}
+.frame[data-skin=pop] .cols,.frame[data-skin=pop] .rows{font-size:14px;font-weight:900}
+.frame[data-skin=ichigo] .lg::before{background:rgba(190,40,100,.4)}
+.frame[data-skin=moku] .lg::before{background:rgba(70,35,5,.4)}
+.skins{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.skins>span{font-size:14px;font-weight:700;margin-right:2px}
+.sk{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px 0 6px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.sk i{width:30px;height:30px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 2px rgba(0,0,0,.15)}
+.sk[aria-pressed=true]{border-color:var(--ink);font-weight:700}
+.sk:focus-visible{outline:3px solid #ffd54a;outline-offset:2px}
+.side{display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.score{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.pl{display:flex;align-items:center;gap:8px;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.pl i{width:26px;height:26px;border-radius:50%;display:inline-block;box-shadow:0 2px 3px rgba(0,0,0,.4)}
+.pl small{font-size:13px;font-weight:500;color:var(--mut)}
+.pl.on{text-decoration:underline 3px;text-underline-offset:6px}
+.st{margin-left:auto;font-weight:700}
+.bar{height:12px;border-radius:6px;background:#f2f2f2;overflow:hidden;margin-top:12px;border:1px solid var(--line)}
+.bar div{height:100%;background:#151515;transition:width .5s}
+.barl{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:4px}
+h2{font-size:17px;margin:0 0 10px}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;color:#fff;font-weight:700;font-size:14px;margin-right:8px}
+.g0{--hc:var(--best);background:var(--best)}.g1{--hc:var(--good);background:var(--good)}.g2{--hc:var(--dub);background:var(--dub)}.g3{--hc:var(--bad);background:var(--bad)}.g4{--hc:var(--blun);background:var(--blun)}
+.c.g0,.c.g1,.c.g2,.c.g3,.c.g4{background:var(--cellbg)}
+ul.rs{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+ul.rs li{padding-left:22px;position:relative;font-size:15px}
+ul.rs li::before{position:absolute;left:0;top:0;font-weight:700}
+li.good::before{content:"＋";color:var(--good)}li.bad::before{content:"－";color:var(--blun)}li.warn::before{content:"！";color:var(--bad)}li.info::before{content:"・";color:var(--mut)}
+.why{margin-top:12px;padding:10px 12px;border-radius:10px;border-left:4px solid}.why ul.rs{margin-top:6px}
+.wb{background:light-dark(#eaf3ff,#132638);border-color:var(--best)}.wx{background:light-dark(#fdeceb,#3a1a19);border-color:var(--blun)}
+.alt{margin-top:12px;padding:10px 12px;border-radius:10px;background:light-dark(#eef5ff,#13263a);border-left:4px solid var(--best)}
+.go{display:block;width:100%;margin-top:14px;font-size:17px}
+.ai:empty{display:none}.ai{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:15px;color:var(--mut)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+select,button.b{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
+button.b{cursor:pointer;font-weight:700}button.b.p{background:#1f7a4c;color:#fff;border-color:#1f7a4c}
+button.b:disabled{opacity:.45;cursor:default}
+label.t{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+label.t input{width:20px;height:20px;accent-color:#1f7a4c}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--mut);margin-top:10px}
+.legend span{display:flex;align-items:center;gap:5px}.legend i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.nu[hidden]{display:none}
+.nu{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:999px;background:light-dark(#fff1d6,#3a2c10);color:light-dark(#7a4b00,#ffd58a);font-size:14px;font-weight:700}
+p.undo{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:light-dark(#f2f5f3,#1d3328)}
+.ver{text-align:center;font-size:13px;color:var(--mut);padding:0 0 24px}
+.log{display:flex;flex-wrap:wrap;gap:6px;max-height:170px;overflow:auto;font-size:13px}
+.log span{padding:2px 8px;border-radius:6px;background:light-dark(#eef2ef,#1d3328);white-space:nowrap}
+.log span.me{font-weight:700}
+.log span.me[class*=" g"]{color:#fff}
+details{margin-top:4px}summary{cursor:pointer;font-weight:700;min-height:32px}
+details p{margin:8px 0;font-size:15px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;padding:16px;z-index:9}
+.ov.on{display:grid}
+.ov .card{max-width:520px;width:100%;max-height:90vh;overflow:auto}
+.ov h3{font:400 30px/1.1 "Dela Gothic One",sans-serif;margin:0 0 10px}
+.sum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0;text-align:center}
+.sum div{border-radius:10px;padding:6px 2px;color:#fff;font-size:13px}.sum b{display:block;font-size:22px}
+.muted{color:var(--mut);font-size:14px}
+
+.sk em{font-style:normal}
+.lgd{margin-top:10px}.lgd summary{font-size:14px;color:var(--mut);min-height:32px}.lgd .legend{margin-top:4px}
+/* 1列表示：スコア→盤→コーチ→操作の順に並べ、盤とひとことを同時に見せる */
+@media(max-width:860px){
+  :root{--bd:min(620px,50svh,calc(100vw - 20px))}
+  .band{padding:12px 10px 28px}
+  header{margin-bottom:8px}
+  h1{font-size:24px;margin:0}
+  header p{font-size:14px}
+  .wrap{gap:8px}
+  .lft,.side{display:contents}
+  #sc{order:1}.frame{order:2}#adv{order:3}#ctlc{order:4}.lgd{order:5}#skins{order:6}#logc{order:7}#tipc{order:8}
+  .frame{max-width:var(--bd)}
+  #sc{padding:8px 12px}
+  .score{gap:10px;flex-wrap:nowrap}.st{white-space:nowrap;font-size:13px}.pl{font-size:20px;gap:6px;line-height:1.25}.pl i{width:20px;height:20px}.pl small{font-size:12px}
+  .pl.on{text-underline-offset:4px;text-decoration-thickness:2px}
+  .bar{height:8px;margin-top:6px}
+  .barl{justify-content:center;font-size:12px;margin-top:2px}.barl span:not(#evt){display:none}
+  #adv{max-height:max(200px,calc(100svh - var(--bd) - 104px));overflow:auto;overscroll-behavior:contain;padding:12px 14px;scroll-padding-bottom:64px}
+  #adv h2{font-size:15px;margin:0 0 6px}
+  #adv ul.rs li{font-size:15px;line-height:1.5}
+  .why,.alt{padding:8px 10px}
+  .go{position:sticky;bottom:-12px;margin-top:10px;box-shadow:0 10px 0 var(--card),0 -10px 14px var(--card)}
+  .lgd,#skins{margin-top:0}
+}
+@media(max-width:600px){
+  header p{display:none}
+  .frame{padding:6px 8px 8px 2px;grid-template-columns:14px minmax(0,1fr);grid-template-rows:14px auto;gap:2px;border-radius:14px}
+  .cols,.rows{font-size:11px}
+  .sk{padding:0 6px;min-width:44px;justify-content:center}.sk em{display:none}
+  .ctl{gap:8px}.ctl select{flex:1 1 140px}
+  .card{padding:12px 14px}
+}
+@media(prefers-reduced-motion:reduce){.d.pop,.d.fl,.op::before{animation:none}.bar div{transition:none}}
+@media(max-width:600px){.frame{padding:8px 10px 10px 4px;grid-template-columns:16px minmax(0,1fr);grid-template-rows:16px auto}.pl{font-size:24px}.sum b{font-size:18px}}
+</style>
+</head>
+<body>
+<div class="band">
+<header>
+<h1>オセロ道場</h1>
+<p>石をおくたびに、コーチが「いい手かな？」とそのわけを教えてくれるよ。</p>
+</header>
+<div class="wrap">
+<div class="lft">
+<div class="frame" id="frame">
+<div class="cols"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div>
+<div class="rows"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
+<div class="board" id="board" role="grid" aria-label="オセロのばん"></div>
+</div>
+<details class="lgd" id="lgd"><summary>しるしの説明</summary>
+<div class="legend" aria-label="評価の凡例">
+<span><i class="g0"></i>さいこう</span><span><i class="g1"></i>いい手</span><span><i class="g2"></i>おしい</span><span><i class="g3"></i>ざんねん</span><span><i class="g4"></i>大ミス</span><span><i style="background:rgba(0,0,0,.45);transform:scale(.6)"></i>きみがおける場所</span><span><i style="border:2px solid #fff;background:#1f7a4c;outline:1px solid #888"></i>あいてがおける場所</span><span><i style="border:2px dashed #d9a400"></i>一番いい場所だったところ</span>
+</div></details>
+<div class="skins" id="skins" role="group" aria-label="ばんのデザイン"><span>ばんのデザイン</span></div>
+</div>
+<div class="side">
+<div class="card" id="sc">
+<div class="score">
+<div class="pl" id="pk"><i class="d k" style="position:static"></i><span id="ck">2</span><small id="lk">きみ</small></div>
+<div class="pl" id="pw"><i class="d w" style="position:static"></i><span id="cw">2</span><small id="lw">あいて</small></div>
+<div class="st" id="st">じゅんび中</div>
+</div>
+<div class="bar" aria-label="どっちが有利か"><div id="ev" style="width:50%"></div></div>
+<div class="barl"><span>黒が有利</span><span id="evt">同じくらい</span><span>白が有利</span></div>
+</div>
+<div class="card" id="adv" aria-live="polite">
+<h2>コーチのひとこと</h2>
+<p class="muted" style="margin:0">石をおくと、ここにコーチのひとことが出るよ。まずは、ひっくり返す石が少ない場所にためしにおいてみよう。</p>
+</div>
+<div class="card" id="ctlc">
+<div class="ctl">
+<select id="col" aria-label="黒か白か"><option value="1">黒（先にうつ）</option><option value="-1">白（あとからうつ）</option></select>
+<select id="lv" aria-label="あいての強さ"><option value="0">とてもやさしい</option><option value="1" selected>やさしい</option><option value="2">ふつう</option><option value="3">つよい</option></select>
+<select id="md" aria-label="やり直し"><option value="1">やり直しあり</option><option value="0">やり直しなし</option></select>
+</div>
+<div class="ctl" style="margin-top:10px">
+<button class="b p" id="new">はじめから</button>
+<button class="b" id="und">ひとつもどす</button>
+<span class="nu" id="nu" hidden>やり直しなしモード</span>
+<label class="t"><input type="checkbox" id="hint">ヒントを出す</label>
+</div>
+</div>
+<div class="card" id="logc">
+<h2>これまでの手</h2>
+<div class="log" id="log"><span class="muted" style="background:none">まだだれもうっていないよ</span></div>
+</div>
+<div class="card" id="tipc">
+<details>
+<summary>強くなる5つのコツ</summary>
+<p><b>1. 角（すみ）はさいきょう。</b>角においた石は、もう二度とひっくり返されないよ。角がとれるときは、まずそこを考えよう。</p>
+<p><b>2. 角のとなりは、あぶない。</b>角のななめとなりや、すぐとなりにおくと、あいてに角をとられやすくなるよ（角がまだあいているときだけ）。</p>
+<p><b>3. はじめは、少しだけひっくり返す。</b>たくさんひっくり返すと、あいてがおける場所がふえて、自分のおける場所がへってしまうよ。</p>
+<p><b>4. あき場所にさわらない石をひっくり返す。</b>ひっくり返した石のまわりにあいているマスが少ないほど、あいてにチャンスをあげないよ。</p>
+<p><b>5. あいてのおける場所をへらす。</b>あいてがおける場所が少ないと、あいては悪い場所におくしかなくなるよ。</p>
+</details>
+</div>
+</div>
+</div>
+</div>
+<footer class="ver" id="ver"></footer>
+<div class="ov" id="ov"><div class="card" id="ovc"></div></div>
+<script>
+{
+const APP_VERSION='v1.0';   // GitHubでリリースするごとに繰り上げる
+const W=[100,-25,10,5,5,10,-25,100,-25,-50,-2,-2,-2,-2,-50,-25,10,-2,1,0,0,1,-2,10,5,-2,0,1,1,0,-2,5,5,-2,0,1,1,0,-2,5,10,-2,1,0,0,1,-2,10,-25,-50,-2,-2,-2,-2,-50,-25,100,-25,10,5,5,10,-25,100];
+const CORNERS=[0,7,56,63];
+const NEAR={1:0,8:0,9:0,6:7,15:7,14:7,48:56,57:56,49:56,55:63,62:63,54:63};
+const XSQ=new Set([9,14,49,54]);
+const RAYS=[],NB=[];
+for(let s=0;s<64;s++){const r=s>>3,c=s&7;RAYS[s]=[];NB[s]=[];for(const[dr,dc]of[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]){const ray=[];let rr=r+dr,cc=c+dc;while(rr>=0&&rr<8&&cc>=0&&cc<8){ray.push(rr*8+cc);rr+=dr;cc+=dc}if(ray.length){RAYS[s].push(ray);NB[s].push(ray[0])}}}
+const nm=s=>'abcdefgh'[s&7]+((s>>3)+1);
+function flips(b,s,p){if(b[s])return null;let out=null;for(const ray of RAYS[s]){let i=0;while(i<ray.length&&b[ray[i]]===-p)i++;if(i>0&&i<ray.length&&b[ray[i]]===p){out=out||[];for(let k=0;k<i;k++)out.push(ray[k])}}return out}
+function can(b,s,p){if(b[s])return false;for(const ray of RAYS[s]){let i=0;while(i<ray.length&&b[ray[i]]===-p)i++;if(i>0&&i<ray.length&&b[ray[i]]===p)return true}return false}
+function legal(b,p){const m=[];for(let s=0;s<64;s++)if(can(b,s,p))m.push(s);return m}
+function mob(b,p){let n=0;for(let s=0;s<64;s++)if(can(b,s,p))n++;return n}
+function put(b,s,p,f){b[s]=p;for(const x of f)b[x]=p}
+function take(b,s,p,f){b[s]=0;for(const x of f)b[x]=-p}
+function cnt(b){let k=0,w=0,e=0;for(const v of b){if(v===1)k++;else if(v===-1)w++;else e++}return{k,w,e}}
+function wt(b,s){const c=NEAR[s];return c!==undefined&&b[c]?4:W[s]}
+function evalPos(b,p){let pos=0,fr=0;for(let s=0;s<64;s++){const v=b[s];if(!v)continue;pos+=v*wt(b,s);for(const n of NB[s])if(!b[n]){fr+=v;break}}return p*pos-2*p*fr+6*(mob(b,p)-mob(b,-p))}
+function fin(b,p){const c=cnt(b),d=p*(c.k-c.w);return d*8+(d>0?500:d<0?-500:0)}
+const ord=ms=>ms.sort((a,c)=>W[c]-W[a]);
+function nega(b,p,d,a,be,passed){
+  if(d<=0)return evalPos(b,p);
+  const ms=legal(b,p);
+  if(!ms.length)return passed?fin(b,p):-nega(b,-p,d,-be,-a,true);
+  ord(ms);let best=-1e9;
+  for(const m of ms){const f=flips(b,m,p);put(b,m,p,f);const v=-nega(b,-p,d-1,-be,-a,false);take(b,m,p,f);if(v>best)best=v;if(v>a)a=v;if(a>=be)break}
+  return best}
+function analyze(b,p,dm,ex){const exact=cnt(b).e<=ex,d=exact?99:dm,list=[];
+  for(const m of ord(legal(b,p))){const f=flips(b,m,p);put(b,m,p,f);list.push({m,v:-nega(b,-p,d-1,-1e9,1e9,false)});take(b,m,p,f)}
+  list.sort((x,y)=>y.v-x.v);return{list,exact}}
+const discs=v=>v>0?(v-500)/8:v<0?(v+500)/8:0;
+const LV=[{d:1,ex:4,noise:45},{d:2,ex:6,noise:14},{d:4,ex:9,noise:0},{d:7,ex:13,noise:0}];
+function aiPick(b,p,cfg){
+  if(cfg.noise){const a=analyze(b,p,cfg.d,cfg.ex);let best=null,bv=-1e9;for(const x of a.list){const v=x.v+(Math.random()*2-1)*cfg.noise;if(v>bv){bv=v;best=x.m}}return best}
+  const exact=cnt(b).e<=cfg.ex,d=exact?99:cfg.d;let best=null,a=-1e9;
+  for(const m of ord(legal(b,p))){const f=flips(b,m,p);put(b,m,p,f);const v=-nega(b,-p,d-1,-1e9,-a,false);take(b,m,p,f);if(v>a||best===null){a=v;best=m}}
+  return best}
+function feat(b,p,m){const f=flips(b,m,p);const before=new Set(legal(b,-p).filter(s=>CORNERS.includes(s)));let open=0;
+  for(const x of f)for(const n of NB[x])if(!b[n]&&n!==m)open++;
+  put(b,m,p,f);const om=legal(b,-p);const give=om.filter(s=>CORNERS.includes(s)&&!before.has(s));take(b,m,p,f);
+  const c=NEAR[m],ne=c!==undefined&&!b[c];
+  return{m,n:f.length,open,oppMob:om.length,give,corner:CORNERS.includes(m),x:ne&&XSQ.has(m),cs:ne&&!XSQ.has(m),edge:(m>>3)%7===0||(m&7)%7===0}}
+function reasons(f,e){const r=[];
+  if(f.corner)r.push(['good','角がとれたね！角の石は、もう二度とひっくり返されないよ。']);
+  if(f.give.length)r.push(['bad',`あいてが角（${f.give.map(nm).join('・')}）におけるようになっちゃった。`]);
+  if(f.x)r.push(['bad','角のななめとなりだよ。ここにおくと、あいてに角をとられやすいから気をつけよう。']);
+  else if(f.cs)r.push(['warn','角のすぐとなりだよ。角がまだあいているときは、ちょっと気をつけたい場所だよ。']);
+  else if(f.edge&&!f.corner&&e>20)r.push(['info','はしっこにおいたね。はしの石はとられにくいけど、早すぎるとあいてに利用されることもあるよ。']);
+  if(e>12){
+    if(f.open<=2)r.push(['good','ひっくり返した石のまわりに、あいているマスが少ないね。あいてにチャンスをあげない、いい形だよ。']);
+    else if(f.open>=7)r.push(['warn','ひっくり返した石のまわりに、あいているマスが多いよ。あいてがおける場所がふえちゃうね。']);
+    if(e>28&&f.n>=5)r.push(['warn',`${f.n}こもひっくり返したね。はじめのうちは、たくさんひっくり返さないほうが有利なことが多いよ。`]);
+  }
+  r.push(['info',`あいてがおける場所（盤の○）は ${f.oppMob} か所${f.oppMob===0?'（あいてはパス！）':f.oppMob<=3?'（少なくて、いいかんじ！）':f.oppMob>=10?'（ちょっと多いね）':''}。`]);
+  return r}
+
+function reply(b,p,d){if(!legal(b,p).length)return -1;return aiPick(b,p,{d,ex:12,noise:0})}
+function after(b,p,m){const f=flips(b,m,p);put(b,m,p,f);const oppN=legal(b,-p).length;const r=reply(b,-p,4);let myN=-1;if(r>=0){const rf=flips(b,r,-p);put(b,r,-p,rf);myN=legal(b,p).length;take(b,r,-p,rf)}take(b,m,p,f);return{r,oppN,myN}}
+const names=a=>a.slice(0,3).map(nm).join('・');
+function whyBlunder(b,p,m,bm,a,mine){const L=[];const best=a.list[0];
+  if(CORNERS.includes(bm)&&!CORNERS.includes(m))L.push(`${nm(bm)} の角がとれたのに、のがしちゃったね。角はいちばん大事な場所だよ。`);
+  const oppCornerBefore=legal(b,-p).filter(x=>CORNERS.includes(x));
+  const f=flips(b,m,p);put(b,m,p,f);
+  const r=reply(b,-p,4);
+  if(r>=0){const rf=flips(b,r,-p);put(b,r,-p,rf);const my=legal(b,p);
+    if(CORNERS.includes(r))L.push(oppCornerBefore.includes(r)?`あいてにねらわれていた ${nm(r)} の角を守れていないよ。このあと、あいては ${nm(r)} の角をとれるんだ。`:`この手のあと、あいては ${nm(r)} の角をとれるようになっちゃう。`);
+    else if(!my.length)L.push(`あいてが ${nm(r)} におくと、きみはおける場所がなくなってパスになっちゃう。`);
+    else if(my.length<=2)L.push(`あいてが ${nm(r)} におくと、きみがおける場所は ${my.length} か所だけ。どこにおいても苦しい形になるよ。`);
+    else{const m2=reply(b,p,3);if(m2>=0){const f2=flips(b,m2,p);put(b,m2,p,f2);const r2=reply(b,-p,2);
+        if(r2>=0&&CORNERS.includes(r2))L.push(`先まで読むと、あいて ${nm(r)} → きみ ${nm(m2)} → あいて ${nm(r2)} の流れで、角をとられてしまうよ。`);
+        take(b,m2,p,f2)}}
+    take(b,r,-p,rf)}
+  take(b,m,p,f);
+  if(a.exact){const d=discs(mine.v),bd=discs(best.v);
+    if(bd>0&&d<=0)L.push(`${nm(bm)} なら勝てたのに、この手だと${d<0?'負け':'引き分け'}になっちゃう。`);
+    else L.push(`最後まで読むと、${nm(bm)} にくらべて石が ${Math.round(bd-d)} こ少なくなるよ。`)}
+  if(!L.length){const A=after(b,p,m),Bb=after(b,p,bm);
+    if(A.myN>=0&&Bb.myN-A.myN>=2)L.push(`あいてが ${nm(A.r)} と打ち返すと、きみがおける場所は ${A.myN} か所にへっちゃう。${nm(bm)} なら ${Bb.myN} か所のこっていたよ。`);
+    if(A.oppN-Bb.oppN>=2)L.push(`この手だと、あいてがおける場所は ${A.oppN} か所。${nm(bm)} なら ${Bb.oppN} か所におさえられたよ。`);
+    if(!L.length)L.push(`あいては ${nm(A.r)} と打ち返して、そこからきみの石をたくさんとれる形になるよ。${nm(bm)} ならそれをふせげたんだ。`)}
+  return L.slice(0,3)}
+function whyBest(b,p,m,a,mine){const L=[];
+  const fs=a.list.map(x=>feat(b,p,x.m)),fm=fs.find(x=>x.m===m),ot=fs.filter(x=>x.m!==m);
+  if(a.list.every(x=>x.v===mine.v))return['この場面では、どこにおいても同じくらいいい手だよ。どれを選んでもOK！'];
+  if(a.exact){const d=discs(mine.v);L.push(d>0?`最後まで読むと、この手でいちばん多く勝てるよ（${d}こ多くて勝ち）。`:d===0?'最後まで読むと、この手なら引き分けにできるよ。':`このあと負けはさけにくいけど、この手がいちばん差を小さくできるよ（${-d}こ差）。`)}
+  const bad=ot.filter(o=>o.give.length||o.x).map(o=>o.m);
+  if(bad.length&&!fm.give.length&&!fm.x)L.push(`ほかの場所には、あいてに角をわたしてしまう手（${names(bad)}）があったけど、ちゃんとさけられたね。`);
+  const minMob=Math.min(...ot.map(o=>o.oppMob));
+  if(fm.oppMob<minMob)L.push(`ほかのどの場所よりも、あいてがおける場所が少なくなる手だよ（${fm.oppMob} か所）。`);
+  const f=flips(b,m,p);put(b,m,p,f);const r=reply(b,-p,4);
+  if(r<0)L.unshift('この手で、あいてはおける場所がなくなってパス！ もう一回きみの番になるよ。');
+  else{const rf=flips(b,r,-p);put(b,r,-p,rf);const cs=legal(b,p).filter(x=>CORNERS.includes(x));
+    const myN=legal(b,p).length;
+    if(cs.length&&!fm.corner)L.push(`あいてがいちばんいい ${nm(r)} においても、つぎにきみは ${names(cs)} の角がとれるよ。`);
+    else if(L.length===0&&myN>=fm.oppMob)L.push(`あいてがいちばんいい ${nm(r)} においても、きみがおける場所は ${myN} か所あって、つぎも打ちやすいよ。`);
+    take(b,r,-p,rf)}
+  take(b,m,p,f);
+  const minN=Math.min(...ot.map(o=>o.n));
+  if(cnt(b).e>20&&fm.n<minN)L.push(`ひっくり返す石がいちばん少ない（${fm.n}こ）手で、あいてにチャンスをあげにくいよ。`);
+  if(a.list.length>1){const sec=a.list.find(x=>x.m!==m);if(sec&&mine.v-sec.v>40)L.push(`この場面では、2番目にいい ${nm(sec.m)} よりも、はっきりいい手だったよ。`)}
+  if(!L.length){const sec=a.list.find(x=>x.m!==m);const A=after(b,p,m),S=after(b,p,sec.m);
+    if(A.myN>=0&&S.myN>=0&&A.myN>S.myN)L.push(`あいてが ${nm(A.r)} と打ち返しても、きみがおける場所は ${A.myN} か所。2番目にいい ${nm(sec.m)} だと ${S.myN} か所にへっていたよ。`);
+    else if(A.oppN<S.oppN)L.push(`あいてがおける場所は ${A.oppN} か所。2番目にいい ${nm(sec.m)} だと ${S.oppN} か所になるよ。`);
+    else L.push(`先まで読むと、あいてがどう打ち返しても、2番目にいい ${nm(sec.m)} よりきみが有利な形をたもてるよ。`)}
+  return L.slice(0,3)}
+const GR=['さいこう','いい手','おしい','ざんねん','大ミス'];
+const grade=l=>l<=0?0:l<=10?1:l<=30?2:l<=70?3:4;
+const TIPS=['すごい！一番いい場所だよ。このちょうし！','ばっちり！「あいてのおける場所をへらせるかな？」と考えるのがコツだよ。','ナイス！角と、角のとなりに気をつけられているね。'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const $=id=>document.getElementById(id);
+const boardEl=$('board');
+let undos=0,noUndo=false,waiting=false,bestMark=-1,B,turn,me,ana,hist,log,gen=0,last=-1,anim={},moves=[],aiNote='',hintOn=false,over=false;
+for(let s=0;s<64;s++){const c=document.createElement('button');c.className='c';c.dataset.s=s;c.setAttribute('aria-label',nm(s));boardEl.appendChild(c)}
+boardEl.addEventListener('click',e=>{const c=e.target.closest('.c');if(c)human(+c.dataset.s)});
+
+function newGame(){gen++;undos=0;noUndo=$('md').value==='0';B=new Int8Array(64);B[27]=B[36]=-1;B[28]=B[35]=1;turn=1;me=+$('col').value;ana=null;hist=[];log=[];moves=[];last=-1;anim={};aiNote='';over=false;bestMark=-1;waiting=false;
+  $('lk').textContent=me===1?'きみ':'あいて';$('lw').textContent=me===1?'あいて':'きみ';
+  $('adv').innerHTML='<h2>コーチのひとこと</h2><p class="muted" style="margin:0">石をおくと、ここにコーチのひとことが出るよ。まずは、ひっくり返す石が少ない場所にためしにおいてみよう。</p>';
+  $('ov').classList.remove('on');render();startTurn()}
+
+function render(){const c=cnt(B);$('ck').textContent=c.k;$('cw').textContent=c.w;
+  $('pk').classList.toggle('on',turn===1&&!over);$('pw').classList.toggle('on',turn===-1&&!over);
+  const lg=!over&&turn===me?new Set(legal(B,me)):new Set();const op=waiting&&!over?new Set(legal(B,-me)):new Set();const gm={};
+  if(hintOn&&ana&&turn===me){const bv=ana.list[0].v;ana.list.forEach((x,i)=>gm[x.m]={g:grade(bv-x.v),i})}
+  for(let s=0;s<64;s++){const el=boardEl.children[s];let cls=((s>>3)+(s&7))%2?'c od':'c',h='';
+    if(B[s])h=`<i class="d ${B[s]===1?'k':'w'}${anim[s]?' '+anim[s]:''}${s===last?' last':''}"></i>`;
+    else if(op.has(s))cls+=' op '+(me===1?'ow':'ok');
+    else if(lg.has(s)){cls+=' can lg';if(gm[s]){cls+=` h g${gm[s].g}`;h=`<b>${gm[s].i===0?'★':''}</b>`}}
+    if(s===bestMark&&!B[s])h+='<span class="mark" title="一番いい場所だったところ"></span>';
+    el.className=cls;el.innerHTML=h;el.tabIndex=lg.has(s)?0:-1;
+    el.setAttribute('aria-label',nm(s)+(B[s]===1?' 黒':B[s]===-1?' 白':lg.has(s)?' おけるよ':op.has(s)?' あいてがおける場所':''))}
+  anim={};
+  $('und').disabled=!hist.length;$('und').hidden=noUndo;$('und').textContent='ひとつもどす'+(undos?`（${undos}回）`:'');
+  $('nu').hidden=!noUndo;
+  $('log').innerHTML=log.length?log.map((x,i)=>`<span class="${x.me?'me g'+x.g:''}">${i+1}. ${x.p===1?'●':'○'}${x.pass?'パス':nm(x.m)}${x.me&&!x.pass?' '+GR[x.g]:''}</span>`).join(''):'<span class="muted" style="background:none">まだだれもうっていないよ</span>';
+  const lgEl=$('log');lgEl.scrollTop=lgEl.scrollHeight}
+
+function setEval(v,exact){// v: 自分視点
+  const blackV=me===1?v:-v;const pct=50-50*Math.tanh(blackV/140);$('ev').style.width=(100-pct)+'%';
+  let t;if(exact){const d=discs(v);t=d===0?'このままだと引き分け':`このままだと${d>0?'きみ':'あいて'}が${Math.abs(d)}こ多くて勝ち`}
+  else{const a=Math.abs(v);t=a<15?'同じくらい':(v>0?'きみ':'あいて')+(a<60?'が少し有利':a<150?'が有利':'がかなり有利')}
+  $('evt').textContent=t}
+
+function startTurn(){const g=gen;
+  if(!legal(B,turn).length){
+    if(!legal(B,-turn).length){gameOver();return}
+    log.push({p:turn,pass:true});
+    aiNote=turn===me?'おける場所がないので、きみはパスだよ。':'あいてはおける場所がなくてパス！あいてのおける場所をなくすのは、とても強い作戦だよ。';
+    turn=-turn;
+    if(turn===me)noteAI();
+  }
+  render();
+  if(turn===me){$('st').textContent='コーチが考え中…';ana=null;
+    setTimeout(()=>{if(g!==gen)return;ana=analyze(B,me,5,12);setEval(ana.list[0].v,ana.exact);$('st').textContent='きみの番だよ';render()},30)}
+  else{$('st').textContent='あいてが考え中…';setTimeout(()=>{if(g!==gen)return;aiMove()},450)}}
+
+function human(s){if(over||turn!==me)return;const f=flips(B,s,me);if(!f)return;
+  if(!ana)ana=analyze(B,me,5,12);
+  const bv=ana.list[0].v,mine=ana.list.find(x=>x.m===s),loss=bv-mine.v,g=grade(loss);
+  const e=cnt(B).e,fc=feat(B,me,s),bm=ana.list[0].m,fb=loss>0?feat(B,me,bm):null;
+  const why=g===0&&ana.list.length>1?whyBest(B,me,s,ana,mine):g===4?whyBlunder(B,me,s,bm,ana,mine):null;
+  bestMark=-1;hist.push({B:B.slice(),log:log.length,moves:moves.length,last});
+  moves.push({m:s,g,loss,best:bm,v:mine.v,exact:ana.exact});
+  put(B,s,me,f);anim[s]='pop';f.forEach(x=>anim[x]='fl');last=s;
+  log.push({p:me,m:s,me:true,g});
+  showAdvice(s,g,loss,fc,fb,bm,mine,ana,e,why);
+  turn=-turn;ana=null;waiting=true;render();$('st').textContent='ひとことを読んでね';
+  const go=$('go');if(go){go.onclick=next;go.focus({preventScroll:true})}
+  if(innerWidth<=860){$('adv').scrollTop=0;$('sc').scrollIntoView({behavior:'smooth',block:'start'})}}
+function next(){if(!waiting)return;waiting=false;const go=$('go');if(go)go.remove();startTurn()}
+
+function showAdvice(s,g,loss,fc,fb,bm,mine,a,e,why){
+  let h=`<h2>コーチのひとこと</h2><div><span class="badge g${g}">${a.list.length===1?'これしかない':GR[g]}</span><b>きみ ${nm(s)}</b>${a.list.length===1?'<span class="muted">（おける場所はここだけだったよ）</span>':''}</div>`;
+  if(a.exact){const d=discs(mine.v),bd=discs(a.list[0].v);h+=`<p style="margin:8px 0 0">おたがい一番いい手をうちつづけると、<b>${d>0?d+'こ多くて勝ち':d<0?(-d)+'こ少なくて負け':'引き分け'}</b>${loss>0?`（一番いい場所なら${bd>0?bd+'こ多くて勝ち':bd<0?(-bd)+'こ少なくて負け':'引き分け'}）`:''}になるよ。</p>`}
+  h+='<ul class="rs">'+reasons(fc,e).map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join('')+'</ul>';
+  if(why)h+=`<div class="why ${g===0?'wb':'wx'}"><b>${g===0?'ここが「さいこう」のわけ':'ここが「大ミス」のわけ'}</b><ul class="rs">${why.map(t=>`<li class="${g===0?'good':'bad'}">${esc(t)}</li>`).join('')}</ul></div>`;
+  if(g===0&&a.list.length>1)h+=`<p class="muted" style="margin:10px 0 0">${TIPS[Math.floor(Math.random()*TIPS.length)]}</p>`;
+  if(fb){const rb=reasons(fb,e).filter(x=>x[0]==='good');
+    h+=`<div class="alt"><b>一番いい場所は ${nm(bm)} だったよ</b>${rb.length?'<ul class="rs">'+rb.map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join('')+'</ul>':''}<p style="margin:6px 0 0;font-size:15px">先まで読むと、こっちのほうが有利になるよ。${fb.oppMob<fc.oppMob?`${nm(bm)} なら、あいてがおける場所は <b>${fb.oppMob}</b> か所（きみの手だと ${fc.oppMob} か所）。`:''}${fb.n<fc.n?`ひっくり返す石も ${fb.n} こで、少なめだよ。`:''}</p></div>`}
+  h+='<button class="b p go" id="go">わかった！ あいての番へ ▶</button><div class="ai" id="ain"></div>';
+  $('adv').innerHTML=h;
+  bestMark=fb?bm:-1}
+
+function noteAI(){const n=$('ain');if(n&&aiNote)n.textContent=aiNote;else if(aiNote){$('adv').insertAdjacentHTML('beforeend',`<div class="ai">${esc(aiNote)}</div>`)}aiNote='';const a=$('adv');a.scrollTop=a.scrollHeight}
+
+function aiMove(){const p=-me,s=aiPick(B,p,LV[+$('lv').value]);const f=flips(B,s,p);
+  const myCornerBefore=legal(B,me).filter(x=>CORNERS.includes(x));
+  put(B,s,p,f);anim[s]='pop';f.forEach(x=>anim[x]='fl');last=s;log.push({p,m:s});
+  const mm=legal(B,me);const cg=mm.filter(x=>CORNERS.includes(x)&&!myCornerBefore.includes(x));
+  let t=`あいては ${nm(s)} においたよ（${f.length}こ ひっくり返した）。`;
+  if(CORNERS.includes(s))t+='角をとられちゃった。角のまわりはあいてが強くなるから、ほかの場所でがんばろう。';
+  else if(cg.length)t+=`チャンス！ きみは角（${cg.map(nm).join('・')}）におけるよ。`;
+  else if(mm.length&&mm.length<=3)t+=`きみのおける場所が ${mm.length} か所にへっちゃった。あいてのおける場所がふえない手をさがしてみよう。`;
+  aiNote=t;turn=me;noteAI();startTurn()}
+
+function gameOver(){over=true;render();const c=cnt(B),my=me===1?c.k:c.w,op=me===1?c.w:c.k;
+  $('st').textContent='おしまい';setEval((my-op)*8+(my>op?500:my<op?-500:0),true);
+  const cn=[0,0,0,0,0];moves.forEach(x=>cn[x.g]++);const tot=moves.length||1;
+  const acc=Math.round(100*(cn[0]+cn[1])/tot);
+  const worst=moves.filter(x=>x.g>=2).sort((a,b)=>b.loss-a.loss).slice(0,3);
+  $('ovc').innerHTML=`<h3>${my>op?'きみの勝ち！':my<op?'あいての勝ち':'引き分け'}</h3><p style="margin:0;font-size:20px;font-weight:700">きみ ${my} こ ・ あいて ${op} こ</p>
+  <div class="sum">${GR.map((g,i)=>`<div class="g${i}"><b>${cn[i]}</b>${g}</div>`).join('')}</div>
+  <p style="margin:0">「いい手」いじょうだった手：<b>${acc}%</b>（ぜんぶで${moves.length}手）</p>
+  <p class="undo">${noUndo?`<span class="nu">やり直しなしモード</span> 一回勝負でさいごまで打てたね！`:undos?`やり直し：<b>${undos}回</b>　次はもっと少ない回数をめざそう。`:'やり直し：<b>0回</b>　一回もやり直さずに打てたね！'}</p>
+  ${worst.length?`<h2 style="margin-top:14px">もう一回考えてみたい手</h2><ul class="rs">${worst.map(x=>`<li class="bad">${nm(x.m)}（${GR[x.g]}）→ 一番いい場所は <b>${nm(x.best)}</b></li>`).join('')}</ul>`:'<p>大きなミスはなかったよ！次はひとつ強いあいてにちょうせんしてみよう。</p>'}
+  <div class="ctl" style="margin-top:16px"><button class="b p" id="again">もういっかい</button><button class="b" id="close">ばんをみる</button></div>`;
+  $('ov').classList.add('on');$('again').onclick=newGame;$('close').onclick=()=>$('ov').classList.remove('on')}
+
+$('und').onclick=()=>{if(noUndo)return;const h=hist.pop();if(!h)return;undos++;gen++;B=h.B;log.length=h.log;moves.length=h.moves;last=h.last;turn=me;over=false;ana=null;bestMark=-1;waiting=false;
+  $('ov').classList.remove('on');$('adv').innerHTML='<h2>コーチのひとこと</h2><p class="muted" style="margin:0">ひとつもどしたよ。一番いい場所をさがして、もう一回おいてみよう。「ヒントを出す」で答えあわせもできるよ。</p>';startTurn()};
+
+const SKINS=[['std','みどり','linear-gradient(135deg,#1f7a4c 50%,#7a5130 50%)'],['umi','うみ','linear-gradient(135deg,#2e6fb8 50%,#2a2e38 50%)'],['moku','もくめ','linear-gradient(135deg,#e3b877 50%,#4a2c17 50%)'],['ichigo','いちごミルク','radial-gradient(circle at 30% 30%,#fff 14%,transparent 16%),linear-gradient(135deg,#ffc2d8 50%,#f57aa8 50%)'],['pop','ポップ','conic-gradient(#3cc7e8 0 25%,#8be04e 0 50%,#3cc7e8 0 75%,#8be04e 0),#ffd23f']];
+let skin='std';try{skin=localStorage.getItem('othello-skin')||'std'}catch(e){}
+if(!SKINS.some(x=>x[0]===skin))skin='std';
+$('skins').insertAdjacentHTML('beforeend',SKINS.map(([k,n,bg])=>`<button class="sk" data-k="${k}" aria-pressed="false" title="${n}" aria-label="${n}"><i style="background:${bg}"></i><em>${n}</em></button>`).join(''));
+function setSkin(k){skin=k;$('frame').dataset.skin=k;for(const b of document.querySelectorAll('.sk'))b.setAttribute('aria-pressed',b.dataset.k===k);try{localStorage.setItem('othello-skin',k)}catch(e){}}
+$('skins').addEventListener('click',e=>{const b=e.target.closest('.sk');if(b)setSkin(b.dataset.k)});
+setSkin(skin);
+if(innerWidth>860)$('lgd').open=true;
+$('new').onclick=newGame;
+document.addEventListener('keydown',e=>{if(waiting&&e.key==='Enter'&&document.activeElement?.id!=='go'){e.preventDefault();next()}});
+$('col').onchange=newGame;
+$('md').onchange=()=>{try{localStorage.setItem('othello-mode',$('md').value)}catch(e){}newGame()};
+try{const m=localStorage.getItem('othello-mode');if(m==='0'||m==='1')$('md').value=m}catch(e){}
+$('hint').onchange=e=>{hintOn=e.target.checked;render()};
+document.getElementById('ver').textContent='オセロ道場 '+APP_VERSION;
+newGame();
+}
+</script>
+</body>
+</html>

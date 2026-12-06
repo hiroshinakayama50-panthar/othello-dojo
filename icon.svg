@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" fill="#1f6670"/>
+<g stroke="#1a5861" stroke-width="6"><path d="M96 0V512M208 0V512M320 0V512M432 0V512M0 140H512M0 252H512M0 364H512M0 476H512"/></g>
+<!-- coach bubble (like DRYROCK sun) -->
+<g transform="translate(360 112)"><circle r="62" fill="#f2c14e"/><path d="M-30 40 L-58 78 L-6 54Z" fill="#f2c14e"/>
+<path d="M0 -32 L9 -10 L33 -10 L14 4 L21 28 L0 14 L-21 28 L-14 4 L-33 -10 L-9 -10Z" fill="#fff6dc"/></g>
+<!-- four discs -->
+<g>
+<g transform="translate(208 252)"><circle r="46" cy="8" fill="#1d2421" opacity=".35"/><circle r="46" fill="#e9ece8"/><path d="M-46 0a46 46 0 0 0 92 0a46 40 0 0 1 -92 0Z" fill="#c9c2b4"/></g>
+<g transform="translate(320 252)"><circle r="46" cy="8" fill="#1d2421" opacity=".35"/><circle r="46" fill="#26302c"/><path d="M-46 0a46 46 0 0 0 92 0a46 40 0 0 1 -92 0Z" fill="#141a18"/></g>
+<g transform="translate(208 364)"><circle r="46" cy="8" fill="#1d2421" opacity=".35"/><circle r="46" fill="#26302c"/><path d="M-46 0a46 46 0 0 0 92 0a46 40 0 0 1 -92 0Z" fill="#141a18"/></g>
+<g transform="translate(320 364)"><circle r="46" cy="8" fill="#1d2421" opacity=".35"/><circle r="46" fill="#e9ece8"/><path d="M-46 0a46 46 0 0 0 92 0a46 40 0 0 1 -92 0Z" fill="#c9c2b4"/></g>
+</g>
+</svg>
